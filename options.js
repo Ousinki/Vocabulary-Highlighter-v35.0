@@ -9,16 +9,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const exportTxtButton = document.getElementById('export-txt-button');
     const exportCsvButton = document.getElementById('export-csv-button');
     const exportMdButton = document.getElementById('export-md-button');
+    const exportJsonButton = document.getElementById('export-json-button');
+    const importJsonButton = document.getElementById('import-json-button');
+    const importJsonInput = document.getElementById('import-json-input');
     const copyTextButton = document.getElementById('copy-text-button');
     const sortToggleButton = document.getElementById('sort-toggle');
     const tabButtons = document.querySelectorAll('.tab-btn');
     const totalCountElement = document.getElementById('total-count');
-    const debugStorageButton = document.getElementById('debug-storage-button');
-    const forceReloadDataButton = document.getElementById('force-reload-data-button');
-    const testSaveButton = document.getElementById('test-save-button');
-    const backupToFileButton = document.getElementById('backup-to-file-button');
-    const restoreFromFileButton = document.getElementById('restore-from-file-button');
-    const restoreFileInput = document.getElementById('restore-file-input');
 
     // 状态变量
     let currentTab = 'all';
@@ -91,21 +88,46 @@ document.addEventListener('DOMContentLoaded', function () {
     
     // 监听存储变化
     function setupStorageListener() {
+        // 设置存储监听器
+
         // 监听来自其他标签页的存储变化
         chrome.storage.onChanged.addListener((changes, namespace) => {
-            if (namespace === 'local' && changes.vocabularyData) {
-                console.log('🔄 检测到存储变化，自动更新词汇列表...');
-                autoUpdateVocabulary();
+            // Storage change detected
+
+            if (namespace === 'local') {
+                // 检查词汇数据变化
+                if (changes.vocabularyData) {
+                    // 词汇数据发生变化，自动更新列表
+                    autoUpdateVocabulary();
+                }
+
+                // 检查更新触发器
+                if (changes.data_update_trigger) {
+                    const trigger = changes.data_update_trigger.newValue;
+                    if (trigger && trigger.timestamp) {
+                        // 收到更新触发器，自动更新列表
+                        autoUpdateVocabulary();
+                    }
+                }
             }
         });
-        
-        // 监听来自其他标签页的消息
+
+        // 监听来自其他扩展页面的消息
         chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-            if (message.action === 'dataUpdated') {
-                console.log('🔄 收到数据更新消息，自动更新词汇列表...');
+            // Message received
+
+            if (message.action === 'dataUpdated' || message.action === 'reloadRubyAnnotations') {
+                // 收到数据更新消息，自动更新词汇列表
                 autoUpdateVocabulary();
             }
+
+            // 发送回应（可选）
+            if (sendResponse) {
+                sendResponse({ received: true, timestamp: Date.now() });
+            }
         });
+
+        // 存储监听器设置完成
     }
     
     // 自动更新词汇列表
@@ -117,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
         
         try {
             await loadVocabulary();
-            console.log('✅ 词汇列表自动更新完成');
+            // 词汇列表自动更新完成
         } catch (error) {
             console.error('❌ 自动更新失败:', error);
         } finally {
@@ -183,10 +205,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function loadVocabulary() {
         try {
-            console.log('🔍 options.js loadVocabulary 开始加载词汇...');
+            // 开始加载词汇
+
+            // 详细检查存储状态
+            // 检查各存储位置的数据
+            const localResult = await chrome.storage.local.get(['vocabularyData', 'vocabulary_data']);
+            const syncResult = await chrome.storage.sync.get(['vocabularyData', 'vocabulary_data']);
+            // Local storage keys
+            // Local vocabularyData length
+            // Sync storage keys
+            // Sync vocabularyData length
+
+            // 清除缓存后重新加载
+            storageManager.clearCache();
+
             const data = await storageManager.checkAndRestore();
-            console.log('🔍 options.js 加载的数据:', data);
-            console.log('🔍 options.js 数据长度:', data.length);
+            // options.js 加载的数据
+            // options.js 数据长度
+
+            if (data.length > 0) {
+                // 最新的5条数据
+            }
 
             // 保存原始数据
             allTermsData = data;
@@ -331,6 +370,108 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    // Export .json 按钮
+    exportJsonButton.addEventListener('click', async () => {
+        try {
+            const data = await storageManager.loadFromStorage();
+            if (data.length === 0) {
+                alert("No words to export.");
+                return;
+            }
+
+            // 创建包含版本信息的备份数据
+            const backupData = {
+                version: "34.0",
+                timestamp: new Date().toISOString(),
+                count: data.length,
+                data: data
+            };
+
+            const jsonString = JSON.stringify(backupData, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+
+            const currentDate = new Date().toISOString().split('T')[0];
+            chrome.downloads.download({
+                url: url,
+                filename: `vocabulary-backup-${currentDate}.json`
+            });
+
+            console.log(`已导出 ${data.length} 条词汇数据为JSON格式`);
+        } catch (error) {
+            console.error('导出JSON失败:', error);
+            alert('导出失败，请重试。');
+        }
+    });
+
+    // Import .json 按钮
+    importJsonButton.addEventListener('click', () => {
+        importJsonInput.click();
+    });
+
+    // 处理JSON文件导入
+    importJsonInput.addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        try {
+            const text = await file.text();
+            const jsonData = JSON.parse(text);
+
+            // 验证数据格式
+            let vocabularyData;
+            if (jsonData.data && Array.isArray(jsonData.data)) {
+                // 新格式：包含版本信息的备份文件
+                vocabularyData = jsonData.data;
+                // 导入备份文件
+            } else if (Array.isArray(jsonData)) {
+                // 旧格式：直接的数组数据
+                vocabularyData = jsonData;
+                // 导入JSON数组
+            } else {
+                throw new Error('无效的JSON格式');
+            }
+
+            if (vocabularyData.length === 0) {
+                alert('JSON文件中没有找到词汇数据。');
+                return;
+            }
+
+            // 询问用户是否要替换现有数据
+            const currentData = await storageManager.loadFromStorage();
+            let confirmMessage = `找到 ${vocabularyData.length} 条词汇数据`;
+
+            if (jsonData.timestamp) {
+                confirmMessage += `\n备份时间: ${new Date(jsonData.timestamp).toLocaleString('zh-CN')}`;
+            }
+
+            if (currentData.length > 0) {
+                confirmMessage += `\n\n当前已有 ${currentData.length} 条词汇，是否替换？`;
+            } else {
+                confirmMessage += '\n\n确认导入这些数据？';
+            }
+
+            if (confirm(confirmMessage)) {
+                const success = await storageManager.saveToStorage(vocabularyData);
+
+                if (success) {
+                    await loadVocabulary();
+                    alert(`导入成功！\n已导入 ${vocabularyData.length} 条词汇数据`);
+                    // JSON导入成功
+                } else {
+                    alert('导入失败：保存数据时出错');
+                }
+            }
+
+        } catch (error) {
+            console.error('JSON导入失败:', error);
+            alert(`导入失败: ${error.message}\n请确保选择的是有效的JSON文件`);
+        } finally {
+            // 清除文件选择
+            importJsonInput.value = '';
+        }
+    });
+
     // Copy Text 按钮事件监听器
     copyTextButton.addEventListener('click', async () => {
         try {
@@ -363,7 +504,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 copyTextButton.style.color = '';
             }, 2000);
 
-            console.log(`已复制 ${data.length} 个词汇到剪贴板`);
+            // 已复制词汇到剪贴板
         } catch (error) {
             console.error('复制失败:', error);
             alert('复制失败，请重试。');
@@ -507,6 +648,27 @@ document.addEventListener('DOMContentLoaded', function () {
             // 重新渲染表格
             renderTable();
         });
+    });
+
+    // 为总数字添加点击事件，点击可切换到显示所有单词
+    totalCountElement.addEventListener('click', () => {
+        // 取消所有tab按钮的激活状态
+        tabButtons.forEach(b => b.classList.remove('active'));
+        // 设置为显示全部
+        currentTab = 'all';
+        
+        // 保存到存储
+        chrome.storage.sync.set({ currentTab: currentTab });
+        
+        // 重新渲染表格
+        renderTable();
+        
+        // 添加视觉反馈
+        totalCountElement.style.transform = 'scale(1.1)';
+        totalCountElement.style.transition = 'transform 0.2s ease';
+        setTimeout(() => {
+            totalCountElement.style.transform = 'scale(1)';
+        }, 200);
     });
 
     // 渲染表格函数
@@ -757,7 +919,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             await loadVocabulary();
             await updateSyncStatus(); // 同时更新同步状态
-            console.log('✅ 手动刷新完成');
+            // 手动刷新完成
         } catch (error) {
             console.error('❌ 手动刷新失败:', error);
         } finally {
@@ -787,230 +949,9 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
-    // 调试存储按钮
-    debugStorageButton.addEventListener('click', async () => {
-        console.log('🔍 开始调试存储...');
-
-        try {
-            // 获取所有存储数据
-            const allLocal = await chrome.storage.local.get(null);
-            const allSync = await chrome.storage.sync.get(null);
-
-            console.log('📦 Local Storage 全部内容:', allLocal);
-            console.log('☁️ Sync Storage 全部内容:', allSync);
-
-            // 查找可能的词汇数据
-            const localKeys = Object.keys(allLocal);
-            const syncKeys = Object.keys(allSync);
-
-            const possibleDataKeys = [...localKeys, ...syncKeys].filter(key =>
-                key.includes('vocabul') || key.includes('term') || key.includes('word')
-            );
-
-            console.log('🔍 可能的数据键:', possibleDataKeys);
-
-            // 分析每个可能的键
-            for (const key of possibleDataKeys) {
-                const localData = allLocal[key];
-                const syncData = allSync[key];
-
-                if (localData && Array.isArray(localData)) {
-                    console.log(`📍 Local[${key}]:`, localData.length, '条记录');
-                    if (localData.length > 0) {
-                        console.log('  样本数据:', localData[0]);
-                    }
-                }
-
-                if (syncData && Array.isArray(syncData)) {
-                    console.log(`☁️ Sync[${key}]:`, syncData.length, '条记录');
-                    if (syncData.length > 0) {
-                        console.log('  样本数据:', syncData[0]);
-                    }
-                }
-            }
-
-            // 显示调试结果
-            alert(`调试完成！\n\nLocal Storage 键数: ${localKeys.length}\nSync Storage 键数: ${syncKeys.length}\n可能的数据键: ${possibleDataKeys.join(', ')}\n\n详细信息请查看控制台`);
-
-        } catch (error) {
-            console.error('调试存储失败:', error);
-            alert(`调试失败: ${error.message}`);
-        }
-    });
-
-    // 强制重载数据按钮
-    forceReloadDataButton.addEventListener('click', async () => {
-        console.log('🔄 强制重载数据...');
-
-        try {
-            // 清除缓存
-            storageManager.clearCache();
-
-            // 强制从存储重新加载
-            const data = await storageManager.loadFromStorage();
-            console.log(`✅ 强制重载完成，加载了 ${data.length} 条数据`);
-
-            // 更新界面
-            await loadVocabulary();
-            await updateSyncStatus();
-
-            alert(`强制重载完成！\n找到 ${data.length} 条词汇数据`);
-
-        } catch (error) {
-            console.error('强制重载失败:', error);
-            alert(`重载失败: ${error.message}`);
-        }
-    });
-
-    // 测试保存按钮 - 添加一些测试数据
-    testSaveButton.addEventListener('click', async () => {
-        console.log('🧪 开始测试保存...');
-
-        try {
-            // 创建测试数据
-            const testData = [
-                {
-                    term: 'test',
-                    term_plain: 'test',
-                    note: '测试词汇',
-                    active: true,
-                    style: 'highlight-yellow-bg',
-                    created_at: new Date().toISOString(),
-                    updated_at: new Date().toISOString()
-                },
-                {
-                    term: 'example',
-                    term_plain: 'example',
-                    note: '示例单词',
-                    active: true,
-                    style: 'highlight-green-text',
-                    created_at: new Date().toISOString(),
-                    updated_at: new Date().toISOString()
-                }
-            ];
-
-            console.log('🧪 准备保存测试数据:', testData);
-
-            // 使用存储管理器保存
-            const success = await storageManager.saveToStorage(testData);
-            console.log('🧪 保存结果:', success);
-
-            if (success) {
-                // 重新加载词汇列表
-                await loadVocabulary();
-                await updateSyncStatus();
-                alert(`测试保存成功！\n已添加 ${testData.length} 条测试词汇`);
-            } else {
-                alert('测试保存失败！请查看控制台错误信息');
-            }
-
-        } catch (error) {
-            console.error('🧪 测试保存失败:', error);
-            alert(`测试保存失败: ${error.message}`);
-        }
-    });
-
-    // 备份到文件按钮
-    backupToFileButton.addEventListener('click', async () => {
-        console.log('💾 开始备份到文件...');
-
-        try {
-            const data = await storageManager.loadFromStorage();
-
-            if (data.length === 0) {
-                alert('没有数据可备份！');
-                return;
-            }
-
-            const backupData = {
-                version: "35.0",
-                timestamp: new Date().toISOString(),
-                count: data.length,
-                data: data
-            };
-
-            const jsonString = JSON.stringify(backupData, null, 2);
-            const blob = new Blob([jsonString], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `vocabulary-backup-${new Date().toISOString().split('T')[0]}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-
-            alert(`备份成功！\n已导出 ${data.length} 条词汇数据\n文件名: ${a.download}`);
-
-        } catch (error) {
-            console.error('💾 备份失败:', error);
-            alert(`备份失败: ${error.message}`);
-        }
-    });
-
-    // 从文件恢复按钮
-    restoreFromFileButton.addEventListener('click', () => {
-        restoreFileInput.click();
-    });
-
-    // 文件选择处理
-    restoreFileInput.addEventListener('change', async (event) => {
-        const file = event.target.files[0];
-        if (!file) return;
-
-        console.log('📂 开始从文件恢复...');
-
-        try {
-            const text = await file.text();
-            const backupData = JSON.parse(text);
-
-            // 验证备份数据格式
-            if (!backupData.data || !Array.isArray(backupData.data)) {
-                throw new Error('无效的备份文件格式');
-            }
-
-            const data = backupData.data;
-            console.log(`📂 找到备份数据: ${data.length} 条记录，版本: ${backupData.version || '未知'}`);
-
-            // 询问是否覆盖现有数据
-            const currentData = await storageManager.loadFromStorage();
-            let confirmMsg = `发现备份数据: ${data.length} 条词汇\n`;
-
-            if (backupData.timestamp) {
-                confirmMsg += `备份时间: ${new Date(backupData.timestamp).toLocaleString('zh-CN')}\n`;
-            }
-
-            if (currentData.length > 0) {
-                confirmMsg += `\n当前已有 ${currentData.length} 条词汇\n是否替换现有数据？`;
-            } else {
-                confirmMsg += `\n确认恢复这些数据？`;
-            }
-
-            if (confirm(confirmMsg)) {
-                const success = await storageManager.saveToStorage(data);
-
-                if (success) {
-                    await loadVocabulary();
-                    await updateSyncStatus();
-                    alert(`恢复成功！\n已恢复 ${data.length} 条词汇数据`);
-                } else {
-                    alert('恢复失败！请检查控制台错误信息');
-                }
-            }
-
-        } catch (error) {
-            console.error('📂 恢复失败:', error);
-            alert(`恢复失败: ${error.message}\n请确保选择的是有效的备份文件`);
-        } finally {
-            // 清除文件选择
-            restoreFileInput.value = '';
-        }
-    });
-
-        // 初始加载词汇和同步状态
+        // 初始加载词汇
         loadVocabulary().then(() => {
-            updateSyncStatus(); // 页面加载完成后显示同步状态
+            // 初始化完成
         });
     });
 });

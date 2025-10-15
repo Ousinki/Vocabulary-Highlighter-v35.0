@@ -53,34 +53,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     manageButton.addEventListener('click', () => { chrome.runtime.openOptionsPage(); });
 
-    // 导出JSON文件功能
-    const exportJsonButton = document.getElementById('export-json-button');
-    if (exportJsonButton) {
-        exportJsonButton.addEventListener('click', async () => {
-            try {
-                const data = await storageManager.loadFromStorage();
-                const jsonString = JSON.stringify(data, null, 2);
-                
-                // 创建Blob对象
-                const blob = new Blob([jsonString], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                
-                // 创建下载链接
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'vocabulary-data.json';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-                
-                showNotification('JSON文件已导出', 'success');
-            } catch (error) {
-                console.error('导出JSON文件失败:', error);
-                showNotification('导出失败', 'error');
-            }
-        });
-    }
 
     // Ruby annotation functions
     async function syncRubyState() {
@@ -141,13 +113,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function displayRubyAnnotations(annotations) {
         if (!rubyAnnotationsList) return;
-        
+
         if (annotations.length === 0) {
             rubyAnnotationsList.innerHTML = '<div class="no-annotations">还没有ruby注释</div>';
             return;
         }
-        
-        rubyAnnotationsList.innerHTML = annotations.slice(0, 10).map(annotation => {
+
+        // 反转数组顺序，让最新添加的显示在最上方，并只保留最新的20个
+        rubyAnnotationsList.innerHTML = annotations.slice().reverse().slice(0, 20).map(annotation => {
             const text = annotation.term_plain || annotation.term || annotation.text || '';
             const ruby = annotation.note || annotation.ruby || '';
             const currentStyle = annotation.style || 'none';
@@ -235,13 +208,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     // 通知content script更新网页上的高亮样式
                     try {
                         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-                        console.log('发送消息到content script:', { action: 'updateHighlightStyle', text: text, newStyle: finalStyle });
+        // 发送消息到content script
                         const response = await chrome.tabs.sendMessage(tab.id, {
                             action: 'updateHighlightStyle',
                             text: text,
                             newStyle: finalStyle
                         });
-                        console.log('Content script响应:', response);
+                        // Content script响应
                     } catch (error) {
                         console.error('无法发送消息到content script:', error);
                     }
@@ -344,13 +317,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 100);
 
     const saveTerm = async () => {
-        console.log('🔍 saveTerm 函数被调用');
+        // saveTerm 函数被调用
         const term_md = termInput.value.trim();
         const term_plain = getPlainText(term_md);
         const note = noteInput.value.trim();
-        
-        console.log('🔍 输入数据:', { term_md, term_plain, note });
-        
+
+        // 输入数据
+
         if (term_plain === '') {
             alert('ruby不能为空。');
             return;
@@ -358,26 +331,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 检查是否已存在相同的ruby注释
         try {
-            console.log('🔍 开始加载现有注释...');
+            // 开始加载现有注释
+
+            // 先清除缓存确保获取最新数据
+            storageManager.clearCache();
             const rubyAnnotations = await storageManager.loadFromStorage();
-            console.log('🔍 现有注释数量:', rubyAnnotations.length);
-            console.log('🔍 现有注释内容:', rubyAnnotations);
-            
+            // 现有注释数量
+            // 现有注释内容（前3条）
+
             // 如果是编辑模式，先删除原来的注释
             if (originalTermToEdit && originalTermToEdit !== term_plain) {
                 const oldIndex = rubyAnnotations.findIndex(ann => (ann.term_plain || ann.term || ann.text) === originalTermToEdit);
                 if (oldIndex > -1) {
                     rubyAnnotations.splice(oldIndex, 1);
-                    console.log('🔍 删除了原来的注释:', originalTermToEdit);
+                    // 删除了原来的注释
                 }
             }
-            
+
             const existingIndex = rubyAnnotations.findIndex(ann => (ann.term_plain || ann.term || ann.text) === term_plain);
-            console.log('🔍 查找现有注释索引:', existingIndex);
-            
+            // 查找现有注释索引
+
             if (existingIndex > -1) {
                 // 更新现有注释
-                console.log('🔍 更新现有注释');
+                // 更新现有注释
                 rubyAnnotations[existingIndex].term = term_plain;
                 rubyAnnotations[existingIndex].note = note;
                 rubyAnnotations[existingIndex].term_plain = term_plain;
@@ -385,7 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 rubyAnnotations[existingIndex].timestamp = Date.now();
             } else {
                 // 添加新注释
-                console.log('🔍 添加新注释');
+                // 添加新注释
                 const newRubyAnnotation = {
                     term: term_plain,
                     note: note,
@@ -398,20 +374,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 };
                 rubyAnnotations.unshift(newRubyAnnotation);
             }
-            
-            console.log('🔍 准备保存的注释数据:', rubyAnnotations);
+
+            // 准备保存的注释数据长度
+            // 准备保存的最新条目
+
             const saveResult = await storageManager.saveToStorage(rubyAnnotations);
-            console.log('🔍 保存结果:', saveResult);
-            
+            // 保存结果
+
+            // 立即验证保存是否成功
+            storageManager.clearCache();
+            const verifyData = await storageManager.loadFromStorage();
+            // 保存后验证数据长度
+            // 保存后验证最新条目
+
             // 检查是否为编辑模式
             const wasEditing = originalTermToEdit !== null;
-            
+
             loadRubyAnnotations(); // 刷新ruby注释显示
             termInput.value = '';
             noteInput.value = '';
             originalTermToEdit = null;
             saveButton.textContent = '保存';
-            
+
             // 通知content script重新加载注释
             try {
                 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -419,7 +403,14 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (error) {
                 console.error('通知content script重新加载注释失败:', error);
             }
-            
+
+            // 通知options页面数据已更新
+            try {
+                chrome.runtime.sendMessage({ action: 'dataUpdated' });
+            } catch (error) {
+                // 通知options页面失败
+            }
+
             showNotification(wasEditing ? '注释已更新' : '注释已保存', 'success');
         } catch (error) {
             console.error('保存注释失败:', error);

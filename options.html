@@ -64,32 +64,13 @@
         <div class="import-export-section">
             <h2>Import / Export</h2>
 
-            <!-- 同步状态显示 -->
-            <div class="sync-status-section" style="margin-bottom: 1.5em; padding: 12px; border: 1px solid #ddd; border-radius: 6px; background-color: #f9f9f9;">
-                <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #666;">数据同步状态</h3>
-                <div id="sync-status-info" style="font-size: 13px; color: #555;">
-                    <div>🔄 正在检查同步状态...</div>
-                </div>
-                <div style="margin-top: 8px;">
-                    <button id="debug-storage-button" style="font-size: 12px; padding: 4px 8px; background: #17a2b8; color: white; border: none; border-radius: 3px; cursor: pointer;">
-                        🔍 调试存储
-                    </button>
-                    <button id="force-reload-data-button" style="font-size: 12px; padding: 4px 8px; background: #28a745; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 5px;">
-                        🔄 强制重载数据
-                    </button>
-                    <button id="test-save-button" style="font-size: 12px; padding: 4px 8px; background: #fd7e14; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 5px;">
-                        🧪 测试保存
-                    </button>
-                    <button id="backup-to-file-button" style="font-size: 12px; padding: 4px 8px; background: #6610f2; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 5px;">
-                        💾 备份到文件
-                    </button>
-                </div>
-                <div style="margin-top: 8px;">
-                    <input type="file" id="restore-file-input" accept=".json" style="display: none;">
-                    <button id="restore-from-file-button" style="font-size: 12px; padding: 4px 8px; background: #20c997; color: white; border: none; border-radius: 3px; cursor: pointer;">
-                        📂 从文件恢复
-                    </button>
-                    <span style="font-size: 11px; color: #666; margin-left: 8px;">💡 用于插件重装后恢复数据</span>
+            <!-- 存储状态显示 -->
+            <div class="storage-status-section" style="margin-bottom: 1.5em; padding: 12px; border: 1px solid #ddd; border-radius: 6px; background-color: #f9f9f9;">
+                <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #666;">存储状态</h3>
+                <div id="storage-status-info" style="font-size: 13px; color: #555;">
+                    <div>📁 本地存储：所有词汇数据保存在浏览器本地</div>
+                    <div>💾 备份方案：使用下方的 JSON 导出/导入功能</div>
+                    <div>🔒 数据安全：重装扩展前请务必导出备份</div>
                 </div>
             </div>
 
@@ -97,13 +78,20 @@
                 <button id="export-txt-button">Export .txt</button>
                 <button id="export-csv-button">Export .csv</button>
                 <button id="export-md-button">Export .md</button>
+                <button id="export-json-button">Export .json</button>
                 <button id="copy-text-button">Copy Text</button>
             </div>
+
             <hr style="margin:2em 0"> <!-- 水平线，margin:2em 0 表示水平线上下有2em的间距 -->
             <p>Paste your data here. Use comma to separate ruby and annotation: <code>ruby,annotation</code></p>
             <textarea id="import-data"
                 placeholder="单词1,note1&#10;单词2,note2&#10;单词3,note3"></textarea>
-            <button id="import-button">Import Data</button>
+            <div style="display: flex; gap: 10px; margin-bottom: 1em; flex-wrap: wrap; align-items: center;">
+                <button id="import-button">Import Data</button>
+                <input type="file" id="import-json-input" accept=".json" style="display: none;">
+                <button id="import-json-button">Import .json</button>
+                <span style="font-size: 12px; color: #666;">💡 支持完整数据备份和恢复</span>
+            </div>
             <p id="import-status"></p>
         </div>
     </div>

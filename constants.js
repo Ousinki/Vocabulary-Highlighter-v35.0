@@ -250,10 +250,7 @@ const MESSAGE_ACTIONS = {
   OPEN_WORD_PICKER: 'open-word-picker',
   UPDATE_RUBY_STYLE: 'updateRubyStyle',
   UPDATE_HIGHLIGHT_STYLE: 'updateHighlightStyle',
-  DATA_UPDATED: 'dataUpdated',
-  LOAD_JSON_DATA: 'loadJsonData',
-  SAVE_JSON_DATA: 'saveJsonData',
-  SYNC_TO_LOCAL: 'syncToLocalFile'
+  DATA_UPDATED: 'dataUpdated'
 };
 
 /**

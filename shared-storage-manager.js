@@ -3,7 +3,7 @@
 
 class SharedStorageManager {
   constructor() {
-    // 主数据键
+    // 主数据键 - 使用 local storage
     this.dataKey = 'vocabularyData';
     // 备份键（用于数据恢复）
     this.backupKey = 'vocabularyData_backup';
@@ -26,53 +26,64 @@ class SharedStorageManager {
         return this.cache;
       }
 
-      // 调试：检查所有可能的存储键
-      console.log('[StorageManager] 开始加载数据...');
+      // 开始加载数据
 
-      // 尝试多个可能的键名（处理历史数据兼容性问题）
-      const possibleKeys = [this.dataKey, 'vocabulary_data', 'vocabularyData'];
       let data = null;
       let foundKey = null;
 
-      // 首先尝试从 sync storage 加载
-      for (const key of possibleKeys) {
-        const syncResult = await chrome.storage.sync.get([key]);
-        if (syncResult[key] && Array.isArray(syncResult[key]) && syncResult[key].length > 0) {
-          data = syncResult[key];
-          foundKey = `sync:${key}`;
-          console.log(`[StorageManager] 从sync storage加载数据，键: ${key}, 数量: ${data.length}`);
-          break;
+      // 优先从 local storage 加载数据
+      try {
+        const localResult = await chrome.storage.local.get([this.dataKey]);
+        if (localResult[this.dataKey] && Array.isArray(localResult[this.dataKey])) {
+          data = localResult[this.dataKey];
+          foundKey = `local:${this.dataKey}`;
+          // 从local storage加载数据
         }
+      } catch (error) {
+        console.warn('[StorageManager] Local storage 加载失败:', error);
       }
 
-      // 如果 sync storage 没有数据，尝试 local storage
-      if (!data) {
-        for (const key of possibleKeys) {
+      // 兼容性检查 - 检查旧的存储键或sync storage中的数据
+      if (!data || data.length === 0) {
+        // 检查兼容性存储键
+        const compatibilityKeys = ['vocabulary_data', 'vocabularyData'];
+
+        // 检查 local storage 中的旧键
+        for (const key of compatibilityKeys) {
           const localResult = await chrome.storage.local.get([key]);
           if (localResult[key] && Array.isArray(localResult[key]) && localResult[key].length > 0) {
             data = localResult[key];
             foundKey = `local:${key}`;
-            console.log(`[StorageManager] 从local storage加载数据，键: ${key}, 数量: ${data.length}`);
+            // 从兼容键恢复数据
 
-            // 如果从 local storage 找到数据，尝试同步到 sync storage
-            try {
-              await this.syncToSyncStorage(data);
-              console.log(`[StorageManager] 已将数据同步到sync storage`);
-            } catch (error) {
-              console.warn('[StorageManager] 同步到sync storage失败:', error);
-            }
+            // 迁移到新键
+            await chrome.storage.local.set({ [this.dataKey]: data });
+            // 数据已迁移到新键
             break;
           }
         }
-      }
 
-      // 如果仍然没有数据，检查完整的存储内容用于调试
-      if (!data) {
-        console.log('[StorageManager] 未找到数据，调试存储内容:');
-        const allSync = await chrome.storage.sync.get(null);
-        const allLocal = await chrome.storage.local.get(null);
-        console.log('Sync storage 全部内容:', allSync);
-        console.log('Local storage 全部内容:', allLocal);
+        // 检查 sync storage 中的数据（一次性迁移）
+        if (!data || data.length === 0) {
+          try {
+            const syncResult = await chrome.storage.sync.get([this.dataKey, ...compatibilityKeys]);
+
+            for (const key of [this.dataKey, ...compatibilityKeys]) {
+              if (syncResult[key] && Array.isArray(syncResult[key]) && syncResult[key].length > 0) {
+                data = syncResult[key];
+                foundKey = `sync:${key}`;
+                // 从sync storage迁移数据
+
+                // 迁移到 local storage
+                await chrome.storage.local.set({ [this.dataKey]: data });
+                // 数据已从云端迁移到本地存储
+                break;
+              }
+            }
+          } catch (error) {
+            console.warn('[StorageManager] Sync storage 检查失败:', error);
+          }
+        }
       }
 
       data = data || [];
@@ -81,7 +92,7 @@ class SharedStorageManager {
       this.cache = data;
       this.cacheTimestamp = Date.now();
 
-      console.log(`[StorageManager] 最终加载了 ${data.length} 条词汇数据 (来源: ${foundKey || '无'})`);
+      // 最终加载了词汇数据
       return data;
     } catch (error) {
       console.error('[StorageManager] 加载数据失败:', error);
@@ -112,24 +123,30 @@ class SharedStorageManager {
 
       const timestamp = Date.now();
 
-      // 保存到 local storage（快速访问）
+      // 先清除缓存，确保下次读取时使用最新数据
+      this.clearCache();
+
+      // 开始保存数据到本地存储
+
+      // 保存到 local storage
       await chrome.storage.local.set({
         [this.dataKey]: data,
         last_updated: timestamp
       });
 
-      // 尝试保存到 sync storage（跨设备同步）
-      try {
-        await this.syncToSyncStorage(data);
-      } catch (error) {
-        console.warn('[StorageManager] 保存到sync storage失败，仅保存到local storage:', error);
+      // 立即验证保存是否成功
+      const verifyResult = await chrome.storage.local.get([this.dataKey]);
+      if (!verifyResult[this.dataKey] || verifyResult[this.dataKey].length !== data.length) {
+        throw new Error('Local storage保存验证失败');
       }
+
+      // 数据已保存到local storage
 
       // 更新缓存
       this.cache = data;
       this.cacheTimestamp = Date.now();
 
-      // 定期备份（不是每次都备份，避免性能问题）
+      // 定期备份
       if (!skipBackup) {
         await this.createBackup(data);
       }
@@ -137,7 +154,7 @@ class SharedStorageManager {
       // 通知其他页面数据已更新
       this.notifyDataUpdate(data);
 
-      console.log(`[StorageManager] 保存了 ${data.length} 条词汇数据`);
+      // 保存完成
       return true;
     } catch (error) {
       console.error('[StorageManager] 保存数据失败:', error);
@@ -151,61 +168,6 @@ class SharedStorageManager {
       }
 
       return false;
-    }
-  }
-
-  /**
-   * 同步数据到 sync storage（处理容量限制）
-   * @param {Array} data - 要同步的数据
-   */
-  async syncToSyncStorage(data) {
-    try {
-      const dataString = JSON.stringify(data);
-      const dataSize = new Blob([dataString]).size;
-
-      // Chrome sync storage 限制为 102KB
-      const SYNC_QUOTA_BYTES = 100 * 1024; // 留2KB缓冲
-
-      if (dataSize <= SYNC_QUOTA_BYTES) {
-        // 数据小于限制，直接保存
-        await chrome.storage.sync.set({
-          [this.dataKey]: data,
-          last_sync: Date.now()
-        });
-        console.log(`[StorageManager] 已同步 ${data.length} 条数据到云端 (${Math.round(dataSize/1024)}KB)`);
-      } else {
-        // 数据过大，只同步最近的词汇
-        const sortedData = [...data].sort((a, b) =>
-          new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0)
-        );
-
-        let syncData = [];
-        let currentSize = 0;
-        const itemOverhead = 50; // 每个项目的JSON开销估算
-
-        for (const item of sortedData) {
-          const itemSize = JSON.stringify(item).length + itemOverhead;
-          if (currentSize + itemSize > SYNC_QUOTA_BYTES) break;
-
-          syncData.push(item);
-          currentSize += itemSize;
-        }
-
-        await chrome.storage.sync.set({
-          [this.dataKey]: syncData,
-          last_sync: Date.now(),
-          sync_partial: true,
-          total_count: data.length
-        });
-
-        console.log(`[StorageManager] 数据过大，已同步最近的 ${syncData.length}/${data.length} 条数据到云端 (${Math.round(currentSize/1024)}KB)`);
-      }
-    } catch (error) {
-      if (error.message && error.message.includes('QUOTA_BYTES')) {
-        console.warn('[StorageManager] Sync storage容量不足，跳过云端同步');
-      } else {
-        throw error;
-      }
     }
   }
 
@@ -236,21 +198,21 @@ class SharedStorageManager {
    */
   async restoreFromBackup() {
     try {
-      console.log('[StorageManager] 尝试从备份恢复数据...');
+      // 尝试从备份恢复数据
 
       // 尝试从主备份键恢复
       const result = await chrome.storage.local.get([this.backupKey]);
       let backupData = result[this.backupKey];
 
       if (backupData && Array.isArray(backupData) && backupData.length > 0) {
-        console.warn('[StorageManager] 从备份恢复数据，恢复', backupData.length, '条记录');
+        // 从备份恢复数据
         // 恢复到主数据
         await chrome.storage.local.set({ [this.dataKey]: backupData });
         return backupData;
       }
 
       // 如果主备份为空，尝试寻找任何历史数据
-      console.log('[StorageManager] 主备份为空，搜索历史数据...');
+      // 主备份为空，搜索历史数据
       const allLocal = await chrome.storage.local.get(null);
 
       // 查找可能包含词汇数据的键
@@ -264,7 +226,7 @@ class SharedStorageManager {
           // 检查是否看起来像词汇数据
           const sample = data[0];
           if (sample && (sample.term || sample.ruby || sample.text)) {
-            console.warn(`[StorageManager] 从历史数据恢复: ${key}, ${data.length} 条记录`);
+            // 从历史数据恢复
             // 恢复到主数据
             await chrome.storage.local.set({ [this.dataKey]: data });
             return data;
@@ -272,7 +234,7 @@ class SharedStorageManager {
         }
       }
 
-      console.log('[StorageManager] 未找到可恢复的备份数据');
+      // 未找到可恢复的备份数据
       return [];
     } catch (error) {
       console.error('[StorageManager] 从备份恢复失败:', error);
@@ -464,41 +426,39 @@ class SharedStorageManager {
       const lastBackup = await this.getLastBackupTime();
       const dataSize = JSON.stringify(data).length;
 
-      // 获取sync storage信息
-      let syncInfo = { synced: false, syncedItems: 0, syncStatus: '未同步' };
-      try {
-        const syncResult = await chrome.storage.sync.get([this.dataKey, 'last_sync', 'sync_partial', 'total_count']);
-        if (syncResult[this.dataKey]) {
-          syncInfo.synced = true;
-          syncInfo.syncedItems = syncResult[this.dataKey].length;
-          syncInfo.lastSync = syncResult.last_sync ?
-            new Date(syncResult.last_sync).toLocaleString('zh-CN') : '未知';
-
-          if (syncResult.sync_partial) {
-            syncInfo.syncStatus = `部分同步 (${syncInfo.syncedItems}/${syncResult.total_count || data.length})`;
-          } else {
-            syncInfo.syncStatus = syncInfo.syncedItems === data.length ? '完全同步' : '部分同步';
-          }
-        }
-      } catch (error) {
-        syncInfo.syncStatus = '同步失败';
-      }
-
       return {
+        // 总体信息
         totalItems: data.length,
         lastBackup: lastBackup ? new Date(lastBackup).toLocaleString('zh-CN') : '从未备份',
+        totalSize: this.formatBytes(dataSize),
+        totalSizeBytes: dataSize,
+
+        // 存储策略信息
+        strategy: {
+          primary: 'Local Storage (浏览器本地存储)',
+          backup: 'JSON 文件导出/导入',
+          description: '数据保存在浏览器本地，支持 JSON 备份'
+        },
+
+        // 兼容性字段（保持向后兼容）
         storageSize: this.formatBytes(dataSize),
-        storageSizeBytes: dataSize,
-        syncInfo: syncInfo
+        storageSizeBytes: dataSize
       };
     } catch (error) {
       console.error('[StorageManager] 获取统计失败:', error);
       return {
         totalItems: 0,
         lastBackup: '未知',
+        totalSize: '0 B',
+        totalSizeBytes: 0,
+        strategy: {
+          primary: 'Local Storage',
+          backup: 'JSON 文件',
+          description: '本地存储策略'
+        },
+        // 兼容性字段
         storageSize: '0 B',
-        storageSizeBytes: 0,
-        syncInfo: { synced: false, syncedItems: 0, syncStatus: '获取失败' }
+        storageSizeBytes: 0
       };
     }
   }
@@ -529,46 +489,58 @@ class SharedStorageManager {
    * @param {Array} data - 更新后的数据
    */
   notifyDataUpdate(data) {
-    // 检查是否在支持 chrome.tabs 的环境中（background/popup/options）
-    // content script 中不支持 chrome.tabs API
-    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
-      try {
-        // 通知所有标签页
+    try {
+      // 通知其他页面数据已更新
+
+      // 方法1: 使用 chrome.tabs API 发送消息（适用于popup和options页面）
+      if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
         chrome.tabs.query({}, (tabs) => {
           tabs.forEach(tab => {
             chrome.tabs.sendMessage(tab.id, {
               action: 'dataUpdated',
-              terms: data
+              source: 'storageManager',
+              dataLength: data.length,
+              timestamp: Date.now()
             }).catch((error) => {
-              // 忽略无法发送消息的标签页（如chrome://页面）
-              if (error.message && error.message.includes('Extension context invalidated')) {
-                console.debug('[StorageManager] 扩展上下文已失效，跳过消息发送');
+              // 忽略无法发送消息的标签页（如chrome://页面或已关闭的页面）
+              if (!error.message?.includes('Extension context invalidated')) {
+                console.debug('[StorageManager] 标签页消息发送失败:', tab.id, error.message);
               }
             });
           });
         });
-      } catch (error) {
-        // 在 content script 中会失败，这是正常的
-        if (error.message && error.message.includes('Extension context invalidated')) {
-          console.debug('[StorageManager] 扩展上下文已失效，无法使用 chrome.tabs API');
-        } else {
-          console.debug('[StorageManager] 无法使用 chrome.tabs API，可能在 content script 中');
-        }
       }
-    }
 
-    // 使用 storage change event 作为备用通知机制
-    // 这样即使在 content script 中也能通知其他页面
-    try {
-      chrome.storage.local.set({
-        'data_update_trigger': Date.now()
-      });
-    } catch (error) {
-      if (error.message && error.message.includes('Extension context invalidated')) {
-        console.debug('[StorageManager] 扩展上下文已失效，无法触发存储更新事件');
-      } else {
-        console.debug('[StorageManager] 无法触发存储更新事件:', error);
+      // 方法2: 使用 chrome.runtime API 发送消息（适用于扩展内部通信）
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        chrome.runtime.sendMessage({
+          action: 'dataUpdated',
+          source: 'storageManager',
+          dataLength: data.length,
+          timestamp: Date.now()
+        }).catch((error) => {
+          // runtime消息发送失败是正常的，因为可能没有监听器
+          console.debug('[StorageManager] Runtime消息发送失败:', error.message);
+        });
       }
+
+      // 方法3: 使用 storage 事件作为备用通知机制
+      // 通过写入一个触发键来通知其他页面检查数据更新
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        chrome.storage.local.set({
+          'data_update_trigger': {
+            timestamp: Date.now(),
+            dataLength: data.length,
+            updateId: Math.random().toString(36).substr(2, 9)
+          }
+        }).catch((error) => {
+          console.debug('[StorageManager] 更新触发器设置失败:', error.message);
+        });
+      }
+
+      // 数据更新通知已发送
+    } catch (error) {
+      console.warn('[StorageManager] 发送数据更新通知失败:', error);
     }
   }
 

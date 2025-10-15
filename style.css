@@ -68,6 +68,16 @@ h1 {
 .count-badge.total-count {
   font-size: 0.5em;
   color: #999;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 3px;
+  padding: 2px 4px;
+  transition: all 0.2s ease;
+}
+
+.count-badge.total-count:hover {
+  background-color: rgba(0, 123, 255, 0.1);
+  color: #007bff;
 }
 
 .count-badge.active {

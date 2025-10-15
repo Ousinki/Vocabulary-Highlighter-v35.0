@@ -4,7 +4,7 @@ class DebugLogger {
   constructor() {
     // 从配置或环境变量读取调试模式
     // 在生产环境中设置为 false
-    this.enabled = false; // 设置为 true 启用调试日志
+    this.enabled = true; // 启用日志，但只显示重要信息
 
     // 日志级别优先级（数字越高级别越高）
     this.levelPriority = {
@@ -14,8 +14,8 @@ class DebugLogger {
       error: 3
     };
 
-    // 当前日志级别（只显示此级别及以上的日志）
-    this.currentLevel = 'debug';
+    // 当前日志级别（只显示警告和错误）
+    this.currentLevel = 'warn';
 
     // 日志级别
     this.levels = {

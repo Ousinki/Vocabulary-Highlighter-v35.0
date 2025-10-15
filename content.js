@@ -85,7 +85,8 @@ class RubyAnnotationManager {
           break;
         case 'dataUpdated':
           logger.info('RubyManager', '收到dataUpdated消息，开始实时更新网页注释...');
-          this.handleDataUpdate(request.terms);
+          // 数据更新消息不包含实际数据，需要重新从存储加载
+          this.reloadAnnotations();
           sendResponse({ success: true });
           break;
         default:
@@ -178,29 +179,38 @@ class RubyAnnotationManager {
     // 监听页面内容变化，重新应用注释（优化版 - 使用防抖）
     let mutationDebounceTimer = null;
     const observer = new MutationObserver((mutations) => {
-      // 防抖处理，避免频繁触发
-      clearTimeout(mutationDebounceTimer);
-      mutationDebounceTimer = setTimeout(() => {
-        let shouldReload = false;
+      try {
+        // 防抖处理，避免频繁触发
+        clearTimeout(mutationDebounceTimer);
+        mutationDebounceTimer = setTimeout(() => {
+          let shouldReload = false;
 
-        for (const mutation of mutations) {
-          if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
-            // 检查是否有新的文本节点被添加
-            for (const node of mutation.addedNodes) {
-              if (node.nodeType === Node.TEXT_NODE ||
-                  (node.nodeType === Node.ELEMENT_NODE && node.textContent.trim())) {
-                shouldReload = true;
-                break;
+          for (const mutation of mutations) {
+            if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+              // 检查是否有新的文本节点被添加
+              for (const node of mutation.addedNodes) {
+                // 安全检查节点是否仍在DOM中
+                if (!document.contains(node)) {
+                  continue;
+                }
+
+                if (node.nodeType === Node.TEXT_NODE ||
+                    (node.nodeType === Node.ELEMENT_NODE && node.textContent && node.textContent.trim())) {
+                  shouldReload = true;
+                  break;
+                }
               }
             }
+            if (shouldReload) break;
           }
-          if (shouldReload) break;
-        }
 
-        if (shouldReload && this.annotationsLoaded) {
-          this.reloadAnnotations();
-        }
-      }, APP_CONFIG.OBSERVER_DEBOUNCE);
+          if (shouldReload && this.annotationsLoaded) {
+            this.reloadAnnotations();
+          }
+        }, APP_CONFIG.OBSERVER_DEBOUNCE);
+      } catch (error) {
+        console.error('MutationObserver 处理错误:', error);
+      }
     });
 
     // 开始观察页面变化
@@ -763,82 +773,6 @@ class RubyAnnotationManager {
     }
   }
 
-  // 处理数据更新 - 实时更新网页上的注释
-  async handleDataUpdate(updatedTerms) {
-    try {
-      logger.info('DataUpdate', '开始处理数据更新，更新词汇数量:', updatedTerms ? updatedTerms.length : 0);
-
-      if (!updatedTerms || updatedTerms.length === 0) {
-        logger.warn('DataUpdate', '没有更新的词汇数据，清除所有现有注释');
-        this.clearAllRubyAnnotations();
-        this.annotations = [];
-        this.annotationsLoaded = false;
-        return;
-      }
-
-      // 更新本地存储的注释数据
-      this.annotations = updatedTerms;
-
-      // 清除所有现有的ruby注释
-      this.clearAllRubyAnnotations();
-
-      // 按单词长度从长到短排序，优先处理更长的单词
-      const sortedTerms = [...updatedTerms].sort((a, b) => {
-        const textA = a.term_plain || a.term || a.text || '';
-        const textB = b.term_plain || b.term || b.text || '';
-        return textB.length - textA.length;
-      });
-
-      // 重新应用所有注释
-      let appliedCount = 0;
-      for (const annotation of sortedTerms) {
-        const text = annotation.term_plain || annotation.term || annotation.text || '';
-        const ruby = annotation.note || annotation.ruby || '';
-        const style = annotation.style || 'none';
-
-        if (!text || !ruby) {
-          logger.warn('DataUpdate', `跳过无效的注释数据:`, annotation);
-          continue;
-        }
-
-        logger.debug('DataUpdate', `重新应用注释: "${text}" -> "${ruby}" (样式: ${style})`);
-        const success = await this.applyAnnotationToPage(text, ruby, style);
-        if (success) {
-          appliedCount++;
-          logger.debug('DataUpdate', `✅ 成功重新应用注释: "${text}" -> "${ruby}"`);
-        } else {
-          logger.debug('DataUpdate', `❌ 未能重新应用注释: "${text}" -> "${ruby}"`);
-        }
-      }
-
-      // 如果当前处于隐藏状态，需要应用隐藏样式到所有ruby元素
-      if (this.isHidden) {
-        logger.debug('DataUpdate', '当前处于隐藏状态，应用隐藏样式到所有ruby元素');
-        const rubyElements = document.querySelectorAll('ruby');
-        rubyElements.forEach(element => {
-          element.classList.add('hidden');
-        });
-      }
-
-      // 如果当前处于位置交换状态，需要重新应用位置交换
-      if (this.isPositionSwapped) {
-        logger.debug('DataUpdate', '当前处于位置交换状态，重新应用位置交换');
-        this.togglePosition(); // 这会重新切换位置
-        this.togglePosition(); // 再次切换回到交换状态
-      }
-
-      logger.info('DataUpdate', `✅ 数据更新完成，成功应用 ${appliedCount}/${updatedTerms.length} 条注释`);
-      this.annotationsLoaded = true;
-
-      // 显示更新通知
-      this.showNotification(`已实时更新 ${appliedCount} 个上标注释`, 'success');
-
-    } catch (error) {
-      logger.error('DataUpdate', '处理数据更新失败:', error);
-      this.showNotification('实时更新失败: ' + error.message, 'error');
-    }
-  }
-
   // 更新元素的内联样式（使用 StyleManager）
   updateElementInlineStyle(element, style) {
     // 使用 StyleManager 应用样式
@@ -938,7 +872,7 @@ class RubyAnnotationManager {
 
   // 清除所有现有的ruby注释
   clearAllRubyAnnotations() {
-    console.log('🧹 清除所有现有的ruby注释...');
+    // 清除所有现有的ruby注释
     const rubyElements = document.querySelectorAll('ruby');
     let clearedCount = 0;
     
@@ -970,28 +904,46 @@ class RubyAnnotationManager {
       }
     });
     
-    console.log(`✅ 清除了 ${clearedCount} 个ruby注释`);
+    // 清除了ruby注释
   }
 
   // 安全地替换文本节点为ruby元素
   replaceTextWithRuby(textNode, text, ruby, style = 'none') {
     try {
-      console.log(`开始替换文本节点: "${text}" -> "${ruby}" (样式: ${style})`);
+      // 开始替换文本节点
+
+      // 安全检查：确保textNode是有效的文本节点
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
+        // 无效的文本节点
+        return false;
+      }
 
       const parent = textNode.parentNode;
       if (!parent) {
-        console.log('❌ 文本节点没有父节点');
+        // 文本节点没有父节点
+        return false;
+      }
+
+      // 确保父节点仍然在DOM中
+      if (!document.contains(parent)) {
+        // 父节点不在DOM中
         return false;
       }
 
       // 检查父节点是否已经是ruby元素，避免重复处理
       if (parent.tagName === 'RUBY' || parent.closest('ruby')) {
-        console.log('⚠️ 文本节点已在ruby元素内，跳过处理');
+        // 文本节点已在ruby元素内，跳过处理
         return false;
       }
 
       const textContent = textNode.textContent;
-      console.log(`原始文本内容: "${textContent}"`);
+      // 处理原始文本内容
+
+      // 再次检查文本内容是否仍然存在
+      if (!textContent || textContent.trim() === '') {
+        // 文本节点内容为空
+        return false;
+      }
 
       // 使用单词边界匹配，避免匹配到单词的一部分
       // 例如: "load" 不应该匹配到 "download" 中的 "load"
@@ -1022,16 +974,16 @@ class RubyAnnotationManager {
             originalText: textContent.substring(index, matchEnd)
           });
         } else {
-          console.log(`⚠️ 跳过非完整单词匹配: "${textContent.substring(index, matchEnd)}" 在 "${textContent}"`);
+          // 跳过非完整单词匹配
         }
 
         index += text.length;
       }
 
-      console.log(`找到 ${matches.length} 个有效匹配项:`, matches);
+      // 找到有效匹配项
 
       if (matches.length === 0) {
-        console.log('❌ 文本不包含目标字符串或只有部分匹配');
+        // 文本不包含目标字符串或只有部分匹配
         return false;
       }
 
@@ -1047,7 +999,7 @@ class RubyAnnotationManager {
           const beforeText = textContent.substring(lastIndex, match.start);
           if (beforeText) {
             fragment.appendChild(document.createTextNode(beforeText));
-            console.log(`添加匹配前文本: "${beforeText}"`);
+            // 添加匹配前文本
           }
         }
 
@@ -1064,8 +1016,7 @@ class RubyAnnotationManager {
         // 应用内联样式确保上标正确显示
         this.updateElementInlineStyle(rubyElement, style);
 
-        console.log('applyAnnotationToPage创建的ruby元素:', rubyElement);
-        console.log('applyAnnotationToPage创建的rt元素:', rtElement);
+        // 创建ruby和rt元素
 
         // 如果当前处于隐藏状态，添加hidden类
         if (this.isHidden) {
@@ -1073,7 +1024,7 @@ class RubyAnnotationManager {
         }
 
         fragment.appendChild(rubyElement);
-        console.log(`创建ruby元素 ${index + 1}: "${match.originalText}" -> "${ruby}" (样式: ${style})`);
+        // 创建ruby元素
 
         lastIndex = match.end;
       });
@@ -1083,13 +1034,13 @@ class RubyAnnotationManager {
         const afterText = textContent.substring(lastIndex);
         if (afterText) {
           fragment.appendChild(document.createTextNode(afterText));
-          console.log(`添加匹配后文本: "${afterText}"`);
+          // 添加匹配后文本
         }
       }
 
       // 替换原文本节点
       parent.replaceChild(fragment, textNode);
-      console.log('✅ 文本节点替换成功');
+      // 文本节点替换成功
       return true;
     } catch (error) {
       console.error('❌ 替换文本节点失败:', error);
@@ -1113,7 +1064,7 @@ class RubyAnnotationManager {
   // 统一的存储操作方法
   async handleStorageOperation(operation, text, ruby = null) {
     try {
-      console.log(`开始执行本地存储操作: ${operation}`, { text, ruby });
+      // 开始执行本地存储操作
       
       // 使用存储管理器加载数据
       const annotations = await storageManager.loadFromStorage();
@@ -1132,7 +1083,7 @@ class RubyAnnotationManager {
             annotations[existingIndex].note = ruby;        // 更新 note 字段
             annotations[existingIndex].updated_at = new Date().toISOString();
             annotation = annotations[existingIndex];
-            console.log('已更新本地存储中的注释:', annotation);
+            // 已更新本地存储中的注释
             // 更新操作保存到Chrome存储
             await storageManager.saveToStorage(annotations);
           } else {
@@ -1149,7 +1100,7 @@ class RubyAnnotationManager {
               updated_at: new Date().toISOString()
             };
             annotations.push(annotation);
-            console.log('已保存到本地存储:', annotation);
+            // 已保存到本地存储
             // 创建操作保存到Chrome存储
             await storageManager.saveToStorage(annotations);
           }
@@ -1163,14 +1114,14 @@ class RubyAnnotationManager {
             annotations[index].term_plain = text;  // 更新 term_plain 字段
             annotations[index].note = ruby;        // 更新 note 字段
             await storageManager.saveToStorage(annotations);
-            console.log('已更新本地存储');
+            // 已更新本地存储
           }
           break;
           
         case 'delete':
           const filteredAnnotations = annotations.filter(ann => ann.text !== text);
           await storageManager.saveToStorage(filteredAnnotations);
-          console.log('已从本地存储删除');
+          // 已从本地存储删除
           break;
       }
     } catch (localError) {
@@ -1557,7 +1508,7 @@ async function saveSentenceToTerm(anchorWord, sentence) {
     
     await storageManager.saveToStorage(allTerms);
     showToast(`Saved to: "${plainAnchorWord}"`);
-    console.log('句子已保存到词汇:', plainAnchorWord);
+    // 句子已保存到词汇
   } catch (error) {
     console.error('保存句子到词汇失败:', error);
   }
@@ -1570,7 +1521,7 @@ function handleOpenWordPicker() {
     const selectedText = selection.toString().trim();
     
     if (!selectedText) {
-        console.log('没有选中文本');
+        // 没有选中文本
         showToast('请先选中文本');
         return;
     }
@@ -1595,7 +1546,7 @@ async function saveAnnotation(text, annotation) {
             annotations[existingIndex].term_plain = text;
             annotations[existingIndex].note = annotation;
             annotations[existingIndex].updated_at = new Date().toISOString();
-            console.log('已更新注释:', annotations[existingIndex]);
+            // 已更新注释
         } else {
             // 创建新注释
             const newAnnotation = {
@@ -1609,12 +1560,12 @@ async function saveAnnotation(text, annotation) {
                 updated_at: new Date().toISOString()
             };
             annotations.push(newAnnotation);
-            console.log('已保存新注释:', newAnnotation);
+            // 已保存新注释
         }
         
         // 保存到存储
         await storageManager.saveToStorage(annotations);
-        console.log('注释已保存到Chrome存储');
+        // 注释已保存到Chrome存储
         
     } catch (error) {
         console.error('保存注释失败:', error);
@@ -1877,7 +1828,40 @@ const debouncedHighlight = debounce(() => {
     }); 
 }, 500);
 
-const observer = new MutationObserver(() => { debouncedHighlight(); });
+const observer = new MutationObserver((mutations) => {
+  try {
+    // 检查是否有实际的文本内容变化
+    let hasTextChange = false;
+    for (const mutation of mutations) {
+      if (mutation.type === 'childList') {
+        for (const node of mutation.addedNodes) {
+          // 安全检查节点是否仍在DOM中
+          if (!document.contains(node)) {
+            continue;
+          }
+
+          if (node.nodeType === Node.TEXT_NODE ||
+              (node.nodeType === Node.ELEMENT_NODE &&
+               node.textContent &&
+               node.textContent.trim() &&
+               !node.querySelector('ruby'))) {
+            hasTextChange = true;
+            break;
+          }
+        }
+      }
+      if (hasTextChange) break;
+    }
+
+    if (hasTextChange) {
+      debouncedHighlight();
+    }
+  } catch (error) {
+    console.error('词汇高亮 MutationObserver 错误:', error);
+    // 出错时仍然尝试运行高亮
+    debouncedHighlight();
+  }
+});
 
 // 初始化
 createTooltip();
