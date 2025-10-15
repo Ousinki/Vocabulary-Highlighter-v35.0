@@ -81,7 +81,7 @@
 #### 方式一：从源码安装（推荐给开发者）
 1. 下载本项目：
    ```bash
-   git clone https://github.com/[your-username]/Vocabulary-Highlighter-v35.0.git
+   git clone https://github.com/Ousinki/Vocabulary-Highlighter-v35.0.git
    # 或直接下载ZIP文件并解压
    ```
 2. 打开 Chrome 浏览器，访问 `chrome://extensions/`
@@ -187,7 +187,7 @@
 我们欢迎所有形式的贡献！
 
 #### 报告问题
-- 在 [Issues](https://github.com/[your-username]/Vocabulary-Highlighter-v35.0/issues) 页面报告 Bug
+- 在 [Issues](https://github.com/Ousinki/Vocabulary-Highlighter-v35.0/issues) 页面报告 Bug
 - 请详细描述复现步骤和预期行为
 - 附上浏览器版本和操作系统信息
 
@@ -205,7 +205,7 @@
 #### 开发指南
 ```bash
 # 克隆项目
-git clone https://github.com/[your-username]/Vocabulary-Highlighter-v35.0.git
+git clone https://github.com/Ousinki/Vocabulary-Highlighter-v35.0.git
 cd Vocabulary-Highlighter-v35.0
 
 # 在Chrome中加载扩展进行开发
@@ -221,17 +221,17 @@ cd Vocabulary-Highlighter-v35.0
 
 ### ⭐ 如果觉得有用，请给个Star！
 
-[![Star this repository](https://img.shields.io/github/stars/[your-username]/Vocabulary-Highlighter-v35.0?style=social)](https://github.com/[your-username]/Vocabulary-Highlighter-v35.0/stargazers)
+[![Star this repository](https://img.shields.io/github/stars/Ousinki/Vocabulary-Highlighter-v35.0?style=social)](https://github.com/Ousinki/Vocabulary-Highlighter-v35.0/stargazers)
 
 ---
 
 ## 📞 支持与反馈
 
-- 🐛 **发现问题？** [创建 Issue](https://github.com/[your-username]/Vocabulary-Highlighter-v35.0/issues)
-- 💡 **有好想法？** [功能建议](https://github.com/[your-username]/Vocabulary-Highlighter-v35.0/issues)
-- 📧 **其他问题？** 联系 [your-email@example.com]
+- 🐛 **发现问题？** [创建 Issue](https://github.com/Ousinki/Vocabulary-Highlighter-v35.0/issues)
+- 💡 **有好想法？** [功能建议](https://github.com/Ousinki/Vocabulary-Highlighter-v35.0/issues)
+- 📧 **其他问题？** 联系 ousinki@outlook.com
 
-**开发者：** [Your Name]
-**项目链接：** https://github.com/[your-username]/Vocabulary-Highlighter-v35.0
+**开发者：** Ousinki
+**项目链接：** https://github.com/Ousinki/Vocabulary-Highlighter-v35.0
 
 
