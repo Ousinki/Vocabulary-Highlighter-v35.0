@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Vocabulary Highlighter</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+    <div class="container">
+        <!-- Ruby Annotation Section -->
+        <div class="ruby-section">
+            <div class="ruby-header">
+                <h1>Ruby 注释</h1>
+                <div class="ruby-controls">
+                    <button id="dark-mode-toggle" title="切换暗黑模式">&#9681;</button>
+                    <button id="export-json-button" title="导出JSON文件">📥</button>
+                    <button id="manage-button" title="Manage All Words">&#9881;</button>
+                    <button id="toggle-ruby-visibility" title="切换显示">隐藏上标</button>
+                    <button id="toggle-ruby-position" title="切换位置 (Opt+W)">切换位置</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <input type="text" id="term-input" placeholder="Enter a ruby">
+                <textarea id="note-input" placeholder="Enter an Annotation"></textarea>
+                <button id="save-button">保存</button>
+            </div>
+            <div id="ruby-annotations-list" class="ruby-annotations-list"></div>
+        </div>
+    </div>
+    <script src="debug-logger.js"></script>
+    <script src="constants.js"></script>
+    <script src="shared-storage-manager.js"></script>
+    <script src="popup.js"></script>
+</body>
+
+</html>

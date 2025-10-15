@@ -1,0 +1,17 @@
+# 开发文件
+.DS_Store
+*.log
+node_modules/
+
+# 临时文件
+*.tmp
+*.temp
+
+# 编辑器文件
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+Thumbs.db

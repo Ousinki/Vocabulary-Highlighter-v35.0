@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Vocabulary Manager</title>
+    <link rel="stylesheet" href="style.css"> <!-- 引入样式表，控制页面外观 -->
+</head>
+
+<body>
+    <div class="container">
+        <div class="header"> <!-- 头部 -->
+            <h1>Full Vocabulary List <span id="total-count" class="count-badge total-count">0</span></h1>
+            <div class="header-buttons">
+                <button id="refresh-button" title="刷新词汇列表">🔄</button>
+                <button id="dark-mode-toggle" title="切换暗黑模式">&#9681;</button>
+            </div>
+        </div>
+
+        <!-- Tab导航 -->
+        <div class="tab-navigation">
+            <button class="tab-btn" data-tab="A">A</button>
+            <button class="tab-btn" data-tab="B">B</button>
+            <button class="tab-btn" data-tab="C">C</button>
+            <button class="tab-btn" data-tab="D">D</button>
+            <button class="tab-btn" data-tab="E">E</button>
+            <button class="tab-btn" data-tab="F">F</button>
+            <button class="tab-btn" data-tab="G">G</button>
+            <button class="tab-btn" data-tab="H">H</button>
+            <button class="tab-btn" data-tab="I">I</button>
+            <button class="tab-btn" data-tab="J">J</button>
+            <button class="tab-btn" data-tab="K">K</button>
+            <button class="tab-btn" data-tab="L">L</button>
+            <button class="tab-btn" data-tab="M">M</button>
+            <button class="tab-btn" data-tab="N">N</button>
+            <button class="tab-btn" data-tab="O">O</button>
+            <button class="tab-btn" data-tab="P">P</button>
+            <button class="tab-btn" data-tab="Q">Q</button>
+            <button class="tab-btn" data-tab="R">R</button>
+            <button class="tab-btn" data-tab="S">S</button>
+            <button class="tab-btn" data-tab="T">T</button>
+            <button class="tab-btn" data-tab="U">U</button>
+            <button class="tab-btn" data-tab="V">V</button>
+            <button class="tab-btn" data-tab="W">W</button>
+            <button class="tab-btn" data-tab="X">X</button>
+            <button class="tab-btn" data-tab="Y">Y</button>
+            <button class="tab-btn" data-tab="Z">Z</button>
+        </div>
+
+        <table id="vocab-table">
+            <thead> <!-- table head -->
+                <tr> <!-- table row -->
+                    <th>
+                        Ruby
+                        <button id="sort-toggle" class="sort-btn" title="切换排序方式">▼</button>
+                    </th> <!-- table header cell -->
+                    <th>Annotation</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody> <!-- table body -->
+        </table>
+
+        <div class="import-export-section">
+            <h2>Import / Export</h2>
+
+            <!-- 同步状态显示 -->
+            <div class="sync-status-section" style="margin-bottom: 1.5em; padding: 12px; border: 1px solid #ddd; border-radius: 6px; background-color: #f9f9f9;">
+                <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #666;">数据同步状态</h3>
+                <div id="sync-status-info" style="font-size: 13px; color: #555;">
+                    <div>🔄 正在检查同步状态...</div>
+                </div>
+                <div style="margin-top: 8px;">
+                    <button id="debug-storage-button" style="font-size: 12px; padding: 4px 8px; background: #17a2b8; color: white; border: none; border-radius: 3px; cursor: pointer;">
+                        🔍 调试存储
+                    </button>
+                    <button id="force-reload-data-button" style="font-size: 12px; padding: 4px 8px; background: #28a745; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 5px;">
+                        🔄 强制重载数据
+                    </button>
+                    <button id="test-save-button" style="font-size: 12px; padding: 4px 8px; background: #fd7e14; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 5px;">
+                        🧪 测试保存
+                    </button>
+                    <button id="backup-to-file-button" style="font-size: 12px; padding: 4px 8px; background: #6610f2; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 5px;">
+                        💾 备份到文件
+                    </button>
+                </div>
+                <div style="margin-top: 8px;">
+                    <input type="file" id="restore-file-input" accept=".json" style="display: none;">
+                    <button id="restore-from-file-button" style="font-size: 12px; padding: 4px 8px; background: #20c997; color: white; border: none; border-radius: 3px; cursor: pointer;">
+                        📂 从文件恢复
+                    </button>
+                    <span style="font-size: 11px; color: #666; margin-left: 8px;">💡 用于插件重装后恢复数据</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 1em; flex-wrap: wrap;">
+                <button id="export-txt-button">Export .txt</button>
+                <button id="export-csv-button">Export .csv</button>
+                <button id="export-md-button">Export .md</button>
+                <button id="copy-text-button">Copy Text</button>
+            </div>
+            <hr style="margin:2em 0"> <!-- 水平线，margin:2em 0 表示水平线上下有2em的间距 -->
+            <p>Paste your data here. Use comma to separate ruby and annotation: <code>ruby,annotation</code></p>
+            <textarea id="import-data"
+                placeholder="单词1,note1&#10;单词2,note2&#10;单词3,note3"></textarea>
+            <button id="import-button">Import Data</button>
+            <p id="import-status"></p>
+        </div>
+    </div>
+    <script src="debug-logger.js"></script>
+    <script src="constants.js"></script>
+    <script src="shared-storage-manager.js"></script>
+    <script src="options.js"></script> <!-- 引入 options.js 文件，用于处理选项页面的逻辑 -->
+</body>
+
+</html>

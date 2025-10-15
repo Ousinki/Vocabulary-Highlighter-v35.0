@@ -1,0 +1,78 @@
+let vocabTooltip = null;
+
+function createTooltip() {
+  if (document.getElementById('vocab-tooltip')) return;
+  vocabTooltip = document.createElement('div');
+  vocabTooltip.id = 'vocab-tooltip';
+  document.body.appendChild(vocabTooltip);
+}
+
+function unhighlight(node) {
+    const parent = node.parentNode;
+    if (!parent) return;
+    const text = document.createTextNode(node.textContent);
+    parent.insertBefore(text, node);
+    parent.removeChild(node);
+    parent.normalize();
+}
+
+function highlightWords() {
+    document.querySelectorAll('mark.vocab-highlight').forEach(unhighlight);
+    chrome.storage.sync.get({ terms: [] }, (data) => {
+        const terms = data.terms.filter(item => item.term);
+        if (terms.length === 0) return;
+        const regex = new RegExp(terms.map(item => `\\b${escapeRegex(item.term)}\\b`).join('|'), 'gi');
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+            acceptNode: function (node) {
+                if (node.parentElement.nodeName === 'SCRIPT' || node.parentElement.nodeName === 'STYLE' || node.parentElement.classList.contains('vocab-highlight')) return NodeFilter.REJECT;
+                if (regex.test(node.nodeValue)) return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        let nodesToProcess = [];
+        while (walker.nextNode()) {
+            nodesToProcess.push(walker.currentNode);
+        }
+        nodesToProcess.forEach(node => {
+            if (!node.parentElement) return;
+            const fragment = document.createDocumentFragment();
+            let lastIndex = 0;
+            node.nodeValue.replace(regex, (match, offset) => {
+                const termData = terms.find(t => t.term.toLowerCase() === match.toLowerCase());
+                if (!termData) return match;
+                if (offset > lastIndex) fragment.appendChild(document.createTextNode(node.nodeValue.substring(lastIndex, offset)));
+                const mark = document.createElement('mark');
+                mark.className = 'vocab-highlight';
+                mark.textContent = match;
+                mark.dataset.note = termData.note;
+                fragment.appendChild(mark);
+                lastIndex = offset + match.length;
+                return match;
+            });
+            if (lastIndex < node.nodeValue.length) fragment.appendChild(document.createTextNode(node.nodeValue.substring(lastIndex)));
+            node.parentNode.replaceChild(fragment, node);
+        });
+        addEventListenersToHighlights();
+    });
+}
+
+function addEventListenersToHighlights() {
+    document.querySelectorAll('mark.vocab-highlight').forEach(mark => {
+        mark.addEventListener('mouseenter', showTooltip);
+        mark.addEventListener('mouseleave', hideTooltip);
+    });
+}
+
+function showTooltip(event) {
+    const mark = event.target;
+    vocabTooltip.textContent = mark.dataset.note;
+    vocabTooltip.style.display = 'block';
+    const rect = mark.getBoundingClientRect();
+    vocabTooltip.style.left = `${rect.left + window.scrollX}px`;
+    vocabTooltip.style.top = `${rect.bottom + window.scrollY + 5}px`;
+}
+
+function hideTooltip() { vocabTooltip.style.display = 'none'; }
+function escapeRegex(string) { return string.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'); }
+chrome.runtime.onMessage.addListener((request) => { if (request.action === 'highlightWords') highlightWords(); });
+createTooltip();
+highlightWords();

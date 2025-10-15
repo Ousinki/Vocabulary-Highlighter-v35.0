@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "Vocabulary Highlighter",
+  "version": "35.0",
+  "description": "Updated shortcut to Alt+Q, Alt+W.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "downloads",
+    "unlimitedStorage"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "debug-logger.js",
+        "constants.js",
+        "shared-storage-manager.js",
+        "content.js"
+      ],
+      "css": [
+        "content-style.css"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "icons": {
+    "16": "images/icon16.png",
+    "48": "images/icon48.png",
+    "128": "images/icon128.png"
+  },
+  "commands": {
+    "add-ruby-annotation": {
+      "suggested_key": {
+        "default": "Alt+Q",
+        "mac": "Alt+Q"
+      },
+      "description": "Add annotation (with selection) or toggle visibility (without selection)"
+    },
+    "toggle-ruby-position": {
+      "suggested_key": {
+        "default": "Alt+W",
+        "mac": "Alt+W"
+      },
+      "description": "Open word picker (with selection) or toggle position (without selection)"
+    }
+  }
+}

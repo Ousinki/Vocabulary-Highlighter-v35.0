@@ -1,0 +1,592 @@
+mark.vocab-highlight {
+    cursor: pointer;
+}
+
+mark.vocab-highlight:not([class*='highlight-']) {
+    background: none !important;
+    color: inherit !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0;
+}
+
+/* ===== 各种高亮显示风格 ===== */
+.highlight-yellow-bg {
+    background-color: rgba(255, 229, 102, 0.5) !important;
+    color: inherit !important;
+    padding: 0.05em 0.8em;
+    border-radius: 3px;
+    display: inline-block;
+    line-height: 1.2;
+}
+
+.highlight-green-text {
+    background-color: transparent !important;
+    color: #28a745 !important;
+    font-weight: bold;
+}
+
+.highlight-yellow-text {
+    background-color: transparent !important;
+    color: #ffc107 !important;
+    font-weight: bold;
+}
+
+.highlight-red-text {
+    background-color: transparent !important;
+    color: #dc3545 !important;
+    font-weight: bold;
+}
+
+.tooltip-term-highlight {
+    color: #FF6B6B;
+    font-weight: normal;
+}
+
+/* ===== 紫色下划线标记 ===== */
+.highlight-purple-underline {
+    background: none !important;
+    color: inherit !important;
+    text-decoration: underline 2px solid #8866ff !important;
+}
+
+/* ===== Tooltip 悬浮框 ===== */
+#vocab-tooltip {
+    position: absolute;
+    display: none;
+    background-color: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px) saturate(180%);
+    -webkit-backdrop-filter: blur(10px) saturate(180%);
+    color: #111;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(209, 213, 219, 0.3);
+    font-size: 14px;
+    z-index: 2147483647;
+    max-width: 380px;
+    width: auto;
+    box-sizing: border-box;
+    overflow: auto;
+    pointer-events: auto !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    text-shadow: 0 0 2px white;
+    cursor: pointer;
+    max-height: 80vh;
+}
+
+#vocab-tooltip.is-editing {
+    cursor: default;
+    overflow: visible;
+}
+
+#vocab-tooltip>* {
+    pointer-events: auto;
+}
+
+#vocab-tooltip a {
+    color: #3b82f6;
+    cursor: pointer;
+}
+
+#vocab-tooltip strong {
+    color: #1d4ed8;
+}
+
+@media (prefers-color-scheme: dark) {
+    #vocab-tooltip {
+        background-color: rgba(30, 30, 30, 0.95);
+        color: #eee;
+        text-shadow: 0 0 2px black;
+    }
+
+    #vocab-tooltip a {
+        color: #60a5fa;
+    }
+
+    #vocab-tooltip strong {
+        color: #facc15;
+    }
+}
+
+/* Tooltip 编辑器 */
+.tooltip-editor {
+    box-sizing: border-box;
+    background-color: transparent;
+    color: inherit;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    resize: both;
+    padding: 0;
+    margin: 0;
+    width: 100% !important;
+    min-width: 100% !important;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    overflow: auto;
+    max-height: 60vh;
+    position: relative;
+    z-index: 2147483646;
+}
+
+.tooltip-editor-hint {
+    font-size: 11px;
+    color: #888;
+    text-align: right;
+    margin-top: 4px;
+    user-select: none;
+    position: sticky;
+    bottom: 0;
+    background-color: inherit;
+    padding: 2px 0;
+}
+
+/* ===== Toast 提示 ===== */
+#vocab-toast-notification {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #28a745;
+    color: white;
+    padding: 12px 24px;
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    z-index: 2147483647;
+    font-size: 16px;
+    opacity: 1;
+    transition: opacity 0.5s ease-in-out;
+}
+
+#vocab-toast-notification.vocab-toast-fade-out {
+    opacity: 0;
+}
+
+/* ===== 单句选词 Word-picker ===== */
+#vocab-word-picker-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 2147483647;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.word-picker-container {
+    background-color: #ffffff;
+    padding: 24px 32px;
+    border-radius: 12px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+    max-width: 700px;
+    width: 90%;
+    text-align: left;
+    user-select: none;
+}
+
+.word-picker-container .picker-title {
+    margin-top: 0;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.word-picker-container .sentence-container {
+    background-color: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid #e9ecef;
+    line-height: 1.8;
+    font-size: 18px;
+    color: #343a40;
+}
+
+.word-picker-container .word-span-button {
+    cursor: pointer;
+    padding: 2px 0;
+    border-radius: 4px;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.word-picker-container .word-span-button:hover {
+    background-color: #dbeafe;
+}
+
+.word-picker-container .word-span-button.selected {
+    background-color: #007bff;
+    color: white;
+}
+
+/* ===== Ruby Annotation Styles ===== */
+/* 基础ruby样式 - 使用标准HTML5 ruby标签 */
+ruby {
+    display: ruby;
+    line-height: normal;
+    text-align: center;
+    vertical-align: baseline;
+    ruby-align: center;
+    ruby-position: over;
+    font-size: 1em;
+    font-family: inherit;
+    transition: background-color 0.3s ease;
+    /* 确保与周围文本基线对齐，不影响行高 */
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+}
+
+/* 确保在链接中的Ruby注释保持下划线 */
+a ruby {
+    text-decoration: inherit !important;
+    color: inherit !important;
+}
+
+/* 确保链接中的Ruby注释在悬停时保持链接颜色 */
+a:hover ruby {
+    color: inherit !important;
+    text-decoration: inherit !important;
+}
+
+/* 确保链接中的Ruby注释保持链接的访问状态颜色 */
+a:visited ruby {
+    color: inherit !important;
+}
+
+a:link ruby {
+    color: inherit !important;
+}
+
+/* Ruby高亮样式类 */
+ruby.highlight-yellow-bg {
+    background-color: rgba(255, 229, 102, 0.5) !important;
+    color: inherit !important;
+    display: ruby;
+    position: relative;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+}
+
+/* 确保链接中的高亮Ruby注释保持下划线 */
+a ruby.highlight-yellow-bg {
+    text-decoration: inherit !important;
+}
+
+ruby.highlight-green-text {
+    background-color: transparent !important;
+    color: #28a745 !important;
+    font-weight: bold;
+}
+
+a ruby.highlight-green-text {
+    text-decoration: inherit !important;
+    color: inherit !important;
+}
+
+ruby.highlight-yellow-text {
+    background-color: transparent !important;
+    color: #ffc107 !important;
+    font-weight: bold;
+}
+
+a ruby.highlight-yellow-text {
+    text-decoration: inherit !important;
+    color: inherit !important;
+}
+
+ruby.highlight-red-text {
+    background-color: transparent !important;
+    color: #dc3545 !important;
+    font-weight: bold;
+}
+
+a ruby.highlight-red-text {
+    text-decoration: inherit !important;
+    color: inherit !important;
+}
+
+ruby.highlight-purple-underline {
+    background: none !important;
+    color: inherit !important;
+    text-decoration: underline 2px solid #8866ff !important;
+}
+
+/* 链接中的紫色下划线样式 - 保持链接下划线并添加紫色下划线 */
+a ruby.highlight-purple-underline {
+    text-decoration: underline 2px solid #8866ff !important;
+    text-decoration-style: solid;
+    text-decoration-skip-ink: none;
+}
+
+ruby.highlight-blue-bg {
+    background-color: rgba(33, 150, 243, 0.3) !important;
+    color: inherit !important;
+    display: ruby;
+    position: relative;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+}
+
+a ruby.highlight-blue-bg {
+    text-decoration: inherit !important;
+}
+
+
+ruby rt {
+    font-size: 0.5em;
+    color: #333 !important;
+    font-weight: normal;
+    text-align: center;
+    display: ruby-text !important;
+    white-space: nowrap;
+    vertical-align: baseline;
+    font-family: inherit;
+    position: absolute;
+    top: -0.8em;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    /* 确保上标不会影响基线对齐 */
+    pointer-events: none;
+}
+
+/* 位置互换模式下的rt样式 - 使用最高优先级 */
+ruby.position-swapped rt.rt-as-original {
+    /* 注释变成原文样式 - 使用最高优先级的选择器 */
+    font-size: 1em !important;
+    color: inherit !important;
+    font-weight: inherit !important;
+    vertical-align: baseline !important;
+    line-height: normal !important;
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    width: auto !important;
+    display: inline !important;
+    white-space: nowrap !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    pointer-events: auto !important;
+    text-align: left !important;
+}
+
+/* 确保位置互换模式下的rt元素完全覆盖原始样式 */
+ruby.position-swapped rt.rt-as-original {
+    display: inline !important;
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    width: auto !important;
+    font-size: 1em !important;
+    color: inherit !important;
+    vertical-align: baseline !important;
+    line-height: normal !important;
+    text-align: left !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    pointer-events: auto !important;
+    white-space: nowrap !important;
+}
+
+/* 确保ruby标签正确对齐 */
+ruby rp {
+    display: none;
+}
+
+/* 隐藏上标样式 - 只隐藏上标注释，保留原文 */
+ruby.hidden rt {
+    display: none !important;
+}
+
+/* 确保隐藏时原文仍然可见 */
+ruby.hidden {
+    display: inline !important;
+    line-height: normal !important;
+    vertical-align: baseline !important;
+    /* 重置ruby相关属性 */
+    ruby-align: unset !important;
+    ruby-position: unset !important;
+    text-align: unset !important;
+}
+
+/* 悬停效果 */
+ruby:hover {
+    background-color: rgba(33, 150, 243, 0.1);
+    border-radius: 3px;
+    /* 移除padding和margin，避免边距改变 */
+    padding: 0;
+    margin: 0;
+}
+
+/* 切换位置后的样式 */
+ruby.position-swapped {
+    /* 当位置切换时，使用相对定位来支持绝对定位的上标 */
+    display: inline !important;
+    position: relative !important;
+    vertical-align: baseline !important;
+    line-height: normal !important;
+    text-align: center !important;
+    font-size: inherit !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* 位置交换模式 */
+ruby.swapped {
+    display: inline !important;
+    position: relative !important;
+    vertical-align: baseline !important;
+    line-height: 1.2 !important;
+    text-align: left !important;
+}
+
+/* 交换模式下的rt元素（注释）显示在原文位置 */
+ruby.swapped rt {
+    font-size: 1em !important;
+    line-height: 1 !important;
+    color: inherit !important;
+    font-weight: inherit !important;
+    text-align: left !important;
+    display: inline !important;
+    white-space: nowrap !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    position: relative !important;
+    vertical-align: baseline !important;
+}
+
+/* 交换模式下的原始文本显示在上方 */
+ruby.swapped .original-text {
+    font-size: 0.6em !important;
+    line-height: 1 !important;
+    color: #333 !important;
+    font-weight: normal !important;
+    text-align: left !important;
+    display: block !important;
+    white-space: nowrap !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    position: absolute !important;
+    top: -1.2em !important;
+    left: 0 !important;
+    width: auto !important;
+    z-index: 1 !important;
+}
+
+/* 深色主题支持 */
+@media (prefers-color-scheme: dark) {
+    ruby rt {
+        color: #999 !important;
+    }
+    
+    ruby:hover {
+        background-color: rgba(33, 150, 243, 0.2);
+    }
+    
+    ruby.swapped .original-text {
+        color: #999 !important;
+    }
+}
+
+/* 位置互换模式下的隐藏样式 - 放在最后确保最高优先级 */
+/* 在位置互换模式下，隐藏时应该隐藏原文(.original-as-rt)，保持注释(rt)显示 */
+ruby.hidden.position-swapped .original-as-rt {
+    display: none !important;
+}
+
+/* 位置互换模式下隐藏时，确保注释(rt)仍然可见并调整样式 */
+ruby.hidden.position-swapped {
+    display: inline !important;
+    line-height: normal !important;
+    vertical-align: baseline !important;
+    /* 重置ruby相关属性 */
+    ruby-align: unset !important;
+    ruby-position: unset !important;
+    text-align: unset !important;
+}
+
+ruby.hidden.position-swapped rt {
+    display: inline !important;
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    font-size: 1em !important;
+    color: inherit !important;
+    font-weight: inherit !important;
+    line-height: normal !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* 通知样式 */
+.ruby-notification {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* 位置互换模式 - 新的实现 */
+ruby.position-swapped .original-as-rt {
+    /* 原文变成上标样式 - 显示在右上角，与正常模式rt样式保持一致 */
+    font-size: 0.5em !important;
+    color: #333 !important;
+    font-weight: normal !important;
+    text-align: center !important;
+    display: ruby-text !important;
+    white-space: nowrap !important;
+    vertical-align: baseline !important;
+    font-family: inherit !important;
+    position: absolute !important;
+    top: -0.8em !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 100% !important;
+    /* 确保上标不会影响基线对齐 */
+    pointer-events: none !important;
+}
+
+
+/* 深色主题下的位置互换样式 */
+@media (prefers-color-scheme: dark) {
+    ruby.position-swapped .original-as-rt {
+        color: #999 !important;
+    }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    ruby rt {
+        font-size: 0.45em;
+        vertical-align: 0.15em;
+    }
+    
+    ruby.position-swapped .original-as-rt {
+        font-size: 0.45em !important;
+        vertical-align: 0.15em !important;
+    }
+}
