@@ -379,12 +379,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            // 创建简化的数据格式，去除重复字段
+            const simplifiedData = data.map(item => ({
+                term: item.term || item.term_plain || item.text,
+                note: item.note || item.ruby,
+                style: item.style || 'none',
+                created: item.created_at,
+                updated: item.updated_at
+            }));
+
             // 创建包含版本信息的备份数据
             const backupData = {
-                version: "34.0",
+                version: "35.0",
                 timestamp: new Date().toISOString(),
-                count: data.length,
-                data: data
+                count: simplifiedData.length,
+                data: simplifiedData
             };
 
             const jsonString = JSON.stringify(backupData, null, 2);
@@ -397,7 +406,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 filename: `vocabulary-backup-${currentDate}.json`
             });
 
-            console.log(`已导出 ${data.length} 条词汇数据为JSON格式`);
+            console.log(`已导出 ${simplifiedData.length} 条词汇数据为简化JSON格式`);
         } catch (error) {
             console.error('导出JSON失败:', error);
             alert('导出失败，请重试。');
@@ -431,6 +440,26 @@ document.addEventListener('DOMContentLoaded', function () {
             } else {
                 throw new Error('无效的JSON格式');
             }
+
+            // 处理简化格式的数据，转换为完整格式
+            vocabularyData = vocabularyData.map(item => {
+                // 如果是简化格式（只有 term, note, style, created, updated）
+                if (item.term && item.note && !item.term_plain && !item.ruby && !item.text) {
+                    return {
+                        term: item.term,
+                        term_plain: item.term,
+                        note: item.note,
+                        ruby: item.note,
+                        text: item.term,
+                        style: item.style || 'none',
+                        created_at: item.created,
+                        updated_at: item.updated,
+                        id: Date.now() + Math.random()
+                    };
+                }
+                // 如果是完整格式，直接返回
+                return item;
+            });
 
             if (vocabularyData.length === 0) {
                 alert('JSON文件中没有找到词汇数据。');
