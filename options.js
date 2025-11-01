@@ -610,15 +610,65 @@ document.addEventListener('DOMContentLoaded', function () {
         let sorted = [...filtered];
         if (sortMode === 'time-desc') {
             // 时间降序（最新的在前）
-            sorted.reverse();
+            sorted.sort((a, b) => {
+                // 获取时间值，优先使用 updated_at，然后是 created_at，最后是 timestamp
+                const getTimeValue = (item) => {
+                    if (item.updated_at) {
+                        return new Date(item.updated_at).getTime();
+                    }
+                    if (item.created_at) {
+                        return new Date(item.created_at).getTime();
+                    }
+                    if (item.timestamp) {
+                        // timestamp 可能是数字或字符串
+                        const ts = typeof item.timestamp === 'number' 
+                            ? item.timestamp 
+                            : parseInt(item.timestamp, 10);
+                        return isNaN(ts) ? 0 : ts;
+                    }
+                    // 如果没有时间信息，返回 0（排到最后）
+                    return 0;
+                };
+                
+                const timeA = getTimeValue(a);
+                const timeB = getTimeValue(b);
+                
+                // 降序排序（大的在前）
+                return timeB - timeA;
+            });
         } else if (sortMode === 'time-asc') {
             // 时间升序（最旧的在前）
-            // 已经是原始顺序
+            sorted.sort((a, b) => {
+                // 获取时间值，优先使用 updated_at，然后是 created_at，最后是 timestamp
+                const getTimeValue = (item) => {
+                    if (item.updated_at) {
+                        return new Date(item.updated_at).getTime();
+                    }
+                    if (item.created_at) {
+                        return new Date(item.created_at).getTime();
+                    }
+                    if (item.timestamp) {
+                        // timestamp 可能是数字或字符串
+                        const ts = typeof item.timestamp === 'number' 
+                            ? item.timestamp 
+                            : parseInt(item.timestamp, 10);
+                        return isNaN(ts) ? 0 : ts;
+                    }
+                    // 如果没有时间信息，返回 0（排到最后）
+                    return 0;
+                };
+                
+                const timeA = getTimeValue(a);
+                const timeB = getTimeValue(b);
+                
+                // 升序排序（小的在前）
+                return timeA - timeB;
+            });
         } else if (sortMode === 'alpha-asc') {
             // 字母升序
             sorted.sort((a, b) => {
-                const termA = (a.term || '').toLowerCase();
-                const termB = (b.term || '').toLowerCase();
+                const termA = (a.term || a.term_plain || '').toLowerCase();
+                const termB = (b.term || b.term_plain || '').toLowerCase();
                 return termA.localeCompare(termB);
             });
         }
